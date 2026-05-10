@@ -62,6 +62,7 @@ static IMKCandidates *DKSTSharedCandidates;
       kDKSTEnableMoaJjikiKey : @YES,
       kDKSTFullCharacterDeleteKey : @NO,
       kDKSTEnableCustomShiftKey : @NO,
+      kDKSTHangulKeyboardLayoutKey : kDKSTHangulKeyboardLayoutDubeolsik,
       kDKSTUseMarkedTextForAllAppsKey : @NO,
       kDKSTUseAppleHanjaDictionaryKey : @YES,
       kDKSTMarkedTextAppBundleIDsKey : DKSTDefaultMarkedTextAppBundleIDs()
@@ -414,7 +415,37 @@ static IMKCandidates *DKSTSharedCandidates;
 }
 
 - (BOOL)isHangulKeyCode:(unsigned short)keyCode {
-  return DKSTIsHangulANSIKeyCode(keyCode);
+  if (DKSTIsHangulANSIKeyCode(keyCode)) {
+    return YES;
+  }
+
+  switch (keyCode) {
+  case 18: // 1
+  case 19: // 2
+  case 20: // 3
+  case 21: // 4
+  case 22: // 6
+  case 23: // 5
+  case 25: // 9
+  case 26: // 7
+  case 28: // 8
+  case 29: // 0
+  case 39: // '
+  case 41: // ;
+  case 43: // ,
+  case 44: // /
+  case 47: // .
+    return _hangulKeyboardLayout != DKSTHangulKeyboardLayoutDubeolsik;
+  case 24: // =
+  case 27: // -
+  case 30: // ]
+  case 33: // [
+  case 42: // backslash
+  case 50: // `
+    return _hangulKeyboardLayout == DKSTHangulKeyboardLayoutSebeolsikFinal;
+  default:
+    return NO;
+  }
 }
 
 - (void)syncInputClient:(id)sender force:(BOOL)force {
@@ -649,6 +680,18 @@ static IMKCandidates *DKSTSharedCandidates;
   BOOL fullCharacterDeleteEnabled =
       [defaults boolForKey:kDKSTFullCharacterDeleteKey];
   [engine setFullCharacterDelete:fullCharacterDeleteEnabled];
+
+  NSString *hangulKeyboardLayout =
+      [defaults stringForKey:kDKSTHangulKeyboardLayoutKey];
+  if ([hangulKeyboardLayout isEqualToString:kDKSTHangulKeyboardLayoutSebeolsik]) {
+    _hangulKeyboardLayout = DKSTHangulKeyboardLayoutSebeolsikFinal;
+  } else if ([hangulKeyboardLayout
+                 isEqualToString:kDKSTHangulKeyboardLayoutSebeolsik390]) {
+    _hangulKeyboardLayout = DKSTHangulKeyboardLayoutSebeolsik390;
+  } else {
+    _hangulKeyboardLayout = DKSTHangulKeyboardLayoutDubeolsik;
+  }
+  [engine setKeyboardLayout:_hangulKeyboardLayout];
 
   _customShiftEnabled = [defaults boolForKey:kDKSTEnableCustomShiftKey];
   _useMarkedTextForAllApps =
@@ -960,7 +1003,8 @@ static IMKCandidates *DKSTSharedCandidates;
 - (BOOL)handleCustomShift:(unsigned short)keyCode
                 modifiers:(NSUInteger)modifiers
                    client:(id)sender {
-  if (!_customShiftEnabled || modifiers != NSEventModifierFlagShift) {
+  if (!_customShiftEnabled || modifiers != NSEventModifierFlagShift ||
+      _hangulKeyboardLayout != DKSTHangulKeyboardLayoutDubeolsik) {
     return NO;
   }
 
