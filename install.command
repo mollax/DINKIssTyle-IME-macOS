@@ -9,7 +9,11 @@ if [ -f "${SCRIPT_DIR}/build.config" ]; then
     source "${SCRIPT_DIR}/build.config"
 fi
 
-SOURCE_APP="${SCRIPT_DIR}/build/DKST.app"
+if [ -d "${SCRIPT_DIR}/DKST.app" ]; then
+    SOURCE_APP="${SCRIPT_DIR}/DKST.app"
+else
+    SOURCE_APP="${SCRIPT_DIR}/build/DKST.app"
+fi
 DEST_DIR="/Library/Input Methods"
 DEST_APP="${DEST_DIR}/DKST.app"
 PROCESS_NAME="DKST"
