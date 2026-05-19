@@ -7,6 +7,32 @@
 #define JUNG_BASE 0x1161
 #define JONG_BASE 0x11A7 
 
+static BOOL DKSTIsKeypadKeyCode(NSInteger code) {
+    switch (code) {
+        case 65: // Keypad .
+        case 67: // Keypad *
+        case 69: // Keypad +
+        case 71: // Keypad Clear
+        case 75: // Keypad /
+        case 76: // Keypad Enter
+        case 78: // Keypad -
+        case 81: // Keypad =
+        case 82: // Keypad 0
+        case 83: // Keypad 1
+        case 84: // Keypad 2
+        case 85: // Keypad 3
+        case 86: // Keypad 4
+        case 87: // Keypad 5
+        case 88: // Keypad 6
+        case 89: // Keypad 7
+        case 91: // Keypad 8
+        case 92: // Keypad 9
+            return YES;
+        default:
+            return NO;
+    }
+}
+
 @interface DKSTHangul () {
     unichar _cho;
     unichar _jung;
@@ -363,6 +389,11 @@
 
 - (BOOL)processCode:(NSInteger)keyCode modifiers:(NSUInteger)flags
 {
+    if ((flags & NSEventModifierFlagNumericPad) != 0 ||
+        DKSTIsKeypadKeyCode(keyCode)) {
+        return NO;
+    }
+
     unichar input = [self asciiFromKeyCode:keyCode modifiers:flags];
     if (input == 0) return NO;
     
