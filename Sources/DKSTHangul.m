@@ -141,7 +141,7 @@ static BOOL DKSTIsKeypadKeyCode(NSInteger code) {
 
         case 'z': return 0x11B7; case 'Z': return 0x11BE; // 종성 ㅁ, ㅊ
         case 'x': return 0x11A8; case 'X': return 0x11B9; // 종성 ㄱ, ㅄ
-        case 'c': return 0x1166; case 'C': return 0x11B2; // ㅔ, 종성 ㄼ
+        case 'c': return 0x1166; case 'C': return 0x11B1; // ㅔ, 종성 ㄻ
         case 'v': return 0x1169; case 'V': return 0x11B6; // ㅗ, 종성 ㅀ
         case 'b': return 0x116E; case 'B': return '!';    // ㅜ, !
 
