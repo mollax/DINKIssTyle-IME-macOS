@@ -75,61 +75,35 @@ else
     echo "최신 정식 릴리즈 정보를 확인 중입니다..."
 fi
 
-RELEASE_JSON="$(curl -fsSL \
+if ! RELEASE_JSON="$(curl -fsSL \
     -H "Accept: application/vnd.github+json" \
     -H "X-GitHub-Api-Version: 2022-11-28" \
-    "$API_URL")"
+    "$API_URL")"; then
+    echo "오류: GitHub 릴리즈 정보를 다운로드하지 못했습니다." >&2
+    exit 1
+fi
 
-RELEASE_INFO="$(printf '%s\n' "$RELEASE_JSON" | awk -v channel="$RELEASE_CHANNEL" '
-function reset_release() {
-    tag = ""
-    prerelease = ""
-    in_assets = 0
-    asset_name = ""
-}
-function json_value(line, value) {
-    value = line
-    sub(/^[^:]*: *"/, "", value)
-    sub(/",? *$/, "", value)
-    return value
-}
-BEGIN {
-    reset_release()
-}
-/"tag_name":/ {
-    tag = json_value($0)
-}
-/"prerelease":/ {
-    prerelease = $0
-    sub(/^[^:]*: */, "", prerelease)
-    sub(/,? *$/, "", prerelease)
-}
-/"assets": *\[/ {
-    in_assets = 1
-}
-in_assets && /"name":/ {
-    asset_name = json_value($0)
-}
-in_assets && /"browser_download_url":/ {
-    asset_url = json_value($0)
-    is_beta = (tolower(tag) ~ /beta/)
-    is_dkst_zip = (asset_name ~ /^DKST-.*\.zip$/)
-    if (channel == "stable" && tag != "" && asset_url != "" &&
-        prerelease == "false" && !is_beta && is_dkst_zip) {
-        print tag
-        print asset_url
-        print asset_name
-        exit
+if ! RELEASE_INFO="$(printf '%s' "$RELEASE_JSON" | /usr/bin/osascript -l JavaScript -e '
+ObjC.import("Foundation");
+function run(argv) {
+    var data = $.NSFileHandle.fileHandleWithStandardInput.readDataToEndOfFile;
+    var releases = JSON.parse(ObjC.unwrap($.NSString.alloc.initWithDataEncoding(data, $.NSUTF8StringEncoding)));
+    for (var i = 0; i < releases.length; i++) {
+        var release = releases[i];
+        var beta = /beta/i.test(release.tag_name);
+        if (release.draft || (argv[0] === "beta" ? !beta : release.prerelease || beta)) continue;
+        for (var j = 0; j < release.assets.length; j++) {
+            var asset = release.assets[j];
+            if (/^DKST-.*\.zip$/.test(asset.name) && asset.state === "uploaded") {
+                return [release.tag_name, asset.browser_download_url, asset.name].join("\n");
+            }
+        }
     }
-    if (channel == "beta" && tag != "" && asset_url != "" && is_beta && is_dkst_zip) {
-        print tag
-        print asset_url
-        print asset_name
-        exit
-    }
-    asset_name = ""
-}
-')"
+    return "";
+}' "$RELEASE_CHANNEL")"; then
+    echo "오류: GitHub 릴리즈 응답을 처리하지 못했습니다." >&2
+    exit 1
+fi
 
 TAG_NAME="$(printf '%s\n' "$RELEASE_INFO" | sed -n '1p')"
 ASSET_ZIP_URL="$(printf '%s\n' "$RELEASE_INFO" | sed -n '2p')"
@@ -159,7 +133,7 @@ echo "압축 해제 중..."
 mkdir -p "$EXTRACT_DIR"
 ditto -x -k "$ARCHIVE_PATH" "$EXTRACT_DIR"
 
-INSTALL_COMMAND="$(find "$EXTRACT_DIR" -type f -name "install.command" -print | head -n 1)"
+INSTALL_COMMAND="$(find "$EXTRACT_DIR" -type f -name "install.command" -print -quit)"
 
 if [ -z "$INSTALL_COMMAND" ]; then
     echo "오류: 압축 파일 안에서 install.command를 찾지 못했습니다."
@@ -188,4 +162,13 @@ chmod +x "$INSTALL_COMMAND"
 echo ""
 echo "DKST 한글 입력기 설치 도우미를 실행합니다."
 echo ""
-"$INSTALL_COMMAND"
+export DKST_VERSION_DISPLAY="$(/usr/bin/plutil -extract DKSTVersionDisplay raw -o - "$RELEASE_APP/Contents/Info.plist" 2>/dev/null || printf '%s' "${TAG_NAME#v}")"
+# Older release installers call clear unconditionally.
+if [ -z "${TERM:-}" ] || [ "$TERM" = dumb ]; then
+    export TERM=xterm
+fi
+if [ -t 0 ]; then
+    "$INSTALL_COMMAND"
+else
+    "$INSTALL_COMMAND" </dev/tty
+fi

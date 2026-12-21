@@ -87,16 +87,19 @@ Mac의 고유한 사용 경험을 유지합니다.
 # 설치 또는 제거 방법 #
 ### 업데이트 확인
 
-macOS 12 이상에서는 업데이트 기능이 포함된 버전부터 **환경설정 → 정보 → 업데이트 확인…**을 사용할 수 있습니다. 환경설정을 실행할 때 하루 한 번 정식 버전을 확인합니다. 설치를 선택해야 다운로드가 시작됩니다. 이전 버전과 macOS 10.15~11에서는 GitHub 릴리즈에서 직접 설치해 주세요.
+**환경설정 → 정보 → GitHub에서 업데이트 확인…**에서 세벌식 버전의 릴리즈를 확인할 수 있습니다.
 
-[업데이트 배포와 복구 절차](Docs/UPDATES.md)
-
-### DMG 또는 PKG로 직접 설치
-1. 아래 링크에서 최신 릴리즈를 내려받습니다.  
-https://github.com/DINKIssTyle/DINKIssTyle-IME-macOS/releases
-1. .dmg 파일을 열고,
-1. .pkg 파일을 실행합니다.
+### 설치용 ZIP으로 직접 설치
+1. [세벌식 릴리즈](https://github.com/mollax/DINKIssTyle-IME-macOS/releases)에서 `DKST-버전.zip`을 내려받습니다.
+1. 압축을 풀고 `install.command`를 실행합니다.
+1. 설치 메뉴에서 1번을 선택합니다.
 1. macOS를 재부팅하거나 다시 로그인해 주세요.
+
+### 터미널에서 설치
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/mollax/DINKIssTyle-IME-macOS/3bulsik/install.sh | bash
+```
 
 
 > [!IMPORTANT] 

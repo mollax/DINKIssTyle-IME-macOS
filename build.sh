@@ -1,5 +1,6 @@
 #!/bin/bash
 set -e
+cd "$(dirname "${BASH_SOURCE[0]}")"
 
 BUILD_CONFIG="./build.config"
 if [ -f "$BUILD_CONFIG" ]; then

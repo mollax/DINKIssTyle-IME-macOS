@@ -1,5 +1,6 @@
 #!/bin/bash
 set -e
+cd "$(dirname "${BASH_SOURCE[0]}")"
 
 APP_DIR="build/IMETester.app"
 CONTENTS="$APP_DIR/Contents"

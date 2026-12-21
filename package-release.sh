@@ -31,6 +31,13 @@ if [ ! -f "$INSTALL_COMMAND" ]; then
     exit 1
 fi
 
+APP_VERSION="$(/usr/bin/plutil -extract DKSTVersionDisplay raw -o - "$SOURCE_APP/Contents/Info.plist")"
+if [ "$APP_VERSION" != "$DKST_VERSION_DISPLAY" ]; then
+    echo "오류: 빌드된 앱 버전($APP_VERSION)과 배포 버전($DKST_VERSION_DISPLAY)이 다릅니다." >&2
+    exit 1
+fi
+/usr/bin/codesign --verify --deep --strict "$SOURCE_APP"
+
 echo "배포 패키지 생성 중: ${PACKAGE_NAME}.zip"
 
 rm -rf "$PACKAGE_DIR" "$ZIP_PATH"
