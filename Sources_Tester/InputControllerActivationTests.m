@@ -102,6 +102,7 @@ static void Assert(BOOL condition, NSString *message) {
 @property NSUInteger preferenceLoads;
 @property NSUInteger shortcutLoads;
 @property BOOL nextMarkedPreference;
+@property DKSTHangulKeyboardLayout nextLayout;
 - (BOOL)markedPolicy;
 @end
 @implementation SyncController
@@ -132,6 +133,8 @@ static void Assert(BOOL condition, NSString *message) {
 - (void)reloadUserPreferences {
   self.preferenceLoads++;
   _useMarkedTextForAllApps = self.nextMarkedPreference;
+  _hangulKeyboardLayout = self.nextLayout;
+  engine.keyboardLayout = self.nextLayout;
   [self reloadHanjaShortcut];
 }
 - (void)reloadHanjaShortcut { self.shortcutLoads++; }
@@ -360,6 +363,37 @@ static void TestSlowActivation(void) {
          [slow.text isEqualToString:@"간"], @"slow endpoint never recovered");
 }
 
+static void TestSebeolsikActivation(void) {
+  const int delays[] = {0, 5, 10, 20, 50};
+  for (NSInteger layout = DKSTHangulKeyboardLayoutSebeolsikFinal;
+       layout <= DKSTHangulKeyboardLayoutSebeolsik390; layout++) {
+    for (int marked = 0; marked <= 1; marked++) {
+      for (int early = 0; early <= 1; early++) {
+        for (int i = 0; i < 5; i++) {
+          SyncController *controller = [[[SyncController alloc] init] autorelease];
+          SyncClient *client = [[[SyncClient alloc] init] autorelease];
+          controller.nextLayout = layout;
+          [controller reloadUserPreferences];
+          client.showsMarked = marked;
+          if (!early) [controller activateServer:client];
+          [NSThread sleepForTimeInterval:delays[i] / 1000.0];
+          Assert(Type(controller, client, kDKSTKeyCodeK), @"Sebeolsik first key");
+          if (early) [controller activateServer:client];
+          Assert(Type(controller, client, kDKSTKeyCodeF) && [client.text isEqualToString:@"가"],
+                 @"Sebeolsik activation split syllable");
+          controller.nextLayout = DKSTHangulKeyboardLayoutDubeolsik;
+          [controller preferencesDidChange:[NSNotification notificationWithName:kDKSTUserDefaultsDidChangeNotification object:nil]];
+          Assert(Type(controller, client, kDKSTKeyCodeX) && [client.text isEqualToString:@"각"],
+                 @"layout changed during composition");
+          [controller commitComposition:client];
+          Assert(Type(controller, client, kDKSTKeyCodeR) && Type(controller, client, kDKSTKeyCodeK) &&
+                 [client.text isEqualToString:@"각가"], @"layout change not applied at boundary");
+        }
+      }
+    }
+  }
+}
+
 int main(void) {
   NSAutoreleasePool *pool = [[NSAutoreleasePool alloc] init];
   // The tests execute DKST's real lifecycle body without a live system IMK
@@ -370,6 +404,7 @@ int main(void) {
   IMP originalDeactivate = method_setImplementation(deactivate, (IMP)NoOpLifecycle);
   TestAncillaryFailures();
   TestSlowActivation();
+  TestSebeolsikActivation();
   TestActivationAndFirstKeys();
   TestBoundedRecoveryAndClientChange();
   TestDeferredPreferencesAndProxyErrors();

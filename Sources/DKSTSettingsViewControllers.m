@@ -351,7 +351,7 @@ static NSDictionary *DKSTIMEInfoPlist() {
     layout = kDKSTHangulKeyboardLayoutDubeolsik;
   }
   [sharedDefaults() setObject:layout forKey:kDKSTHangulKeyboardLayoutKey];
-  [sharedDefaults() synchronize];
+  DKSTPublishUserPreferences();
 }
 
 - (void)loadHanjaShortcut {

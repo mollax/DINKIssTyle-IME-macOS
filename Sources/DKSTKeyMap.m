@@ -126,6 +126,15 @@ NSString *DKSTRomanStringForANSIKeyCode(unsigned short keyCode,
 
 BOOL DKSTKeyCodeForTypingCharacter(unichar character,
                                    unsigned short *keyCode) {
+  const char *plain = "1234567890-=[]\\;',./`";
+  const char *shifted = "!@#$%^&*()_+{}|:\"<>?~";
+  const unsigned short codes[] = {18,19,20,21,23,22,26,28,25,29,27,24,33,30,42,41,39,43,47,44,50};
+  for (NSUInteger i = 0; plain[i]; i++) {
+    if (character == plain[i] || character == shifted[i]) {
+      if (keyCode) *keyCode = codes[i];
+      return YES;
+    }
+  }
   if (character == ' ') {
     if (keyCode) {
       *keyCode = kDKSTKeyCodeSpace;

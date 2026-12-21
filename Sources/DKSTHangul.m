@@ -380,6 +380,15 @@ static BOOL DKSTIsKeypadKeyCode(NSInteger code) {
     
     // 4. Choseong
     if (_cho != 0) {
+        if (self.keyboardLayout != DKSTHangulKeyboardLayoutDubeolsik) {
+            switch (_cho) {
+                case 0x1101: _cho = 0x1100; return YES;
+                case 0x1104: _cho = 0x1103; return YES;
+                case 0x1108: _cho = 0x1107; return YES;
+                case 0x110A: _cho = 0x1109; return YES;
+                case 0x110D: _cho = 0x110C; return YES;
+            }
+        }
         _cho = 0;
         return YES;
     }
@@ -417,6 +426,10 @@ static BOOL DKSTIsKeypadKeyCode(NSInteger code) {
     }
 
     if ([self isCho:hangul]) {
+        if (_jong && !_cho && !_jung) {
+            [_completed appendFormat:@"%C", [self currentSyllable]];
+            _jong = 0;
+        }
         if (_jung == 0) {
              // State: Cho only or Empty
              if (_cho == 0) { _cho = hangul; }

@@ -13,6 +13,7 @@ clang -mmacosx-version-min=10.15 \
   -o "$MACOS/IMETester" \
   Sources_Tester/IMETester.m \
   Sources/DKSTKeyMap.m \
+  Sources/DKSTConstants.m \
   Sources/DKSTHangul.m
 
 cat > "$CONTENTS/Info.plist" <<EOF

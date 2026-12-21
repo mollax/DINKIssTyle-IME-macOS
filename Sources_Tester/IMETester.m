@@ -3,6 +3,7 @@
 #import <WebKit/WebKit.h>
 #import "../Sources/DKSTHangul.h"
 #import "../Sources/DKSTKeyMap.h"
+#import "../Sources/DKSTConstants.h"
 
 static NSString *const DKSTIMETesterBundleID =
     @"com.dinkisstyle.inputmethod.DKST.imetester";
@@ -71,6 +72,8 @@ static BOOL DKSTTextContainsRomanOrIsolatedJamo(NSString *text) {
                                          WKNavigationDelegate> {
   NSWindow *_window;
   NSTextField *_sampleField;
+  NSPopUpButton *_layoutPicker;
+  DKSTHangulKeyboardLayout _autoLayout;
   NSTextField *_cpuField;
   NSTextField *_singleLineField;
   NSSearchField *_searchField;
@@ -116,6 +119,28 @@ static BOOL DKSTKeyCodeForCharacter(unichar character, CGKeyCode *keyCode) {
     *keyCode = (CGKeyCode)sharedKeyCode;
   }
   return YES;
+}
+
+static BOOL DKSTTypingNeedsShift(unichar character) {
+  return (character >= 'A' && character <= 'Z') ||
+      (character < 128 && character != 0 && strchr("!@#$%^&*()_+{}|:\"<>?~", character) != NULL);
+}
+
+static DKSTHangulKeyboardLayout DKSTConfiguredLayout(void) {
+  CFPreferencesAppSynchronize((CFStringRef)kDKSTBundleID);
+  NSString *value = [(NSString *)CFPreferencesCopyAppValue(
+      (CFStringRef)kDKSTHangulKeyboardLayoutKey, (CFStringRef)kDKSTBundleID) autorelease];
+  if ([value isEqualToString:kDKSTHangulKeyboardLayoutSebeolsik]) return DKSTHangulKeyboardLayoutSebeolsikFinal;
+  if ([value isEqualToString:kDKSTHangulKeyboardLayoutSebeolsik390]) return DKSTHangulKeyboardLayoutSebeolsik390;
+  return DKSTHangulKeyboardLayoutDubeolsik;
+}
+
+static NSString *DKSTDefaultSamples(DKSTHangulKeyboardLayout layout) {
+  if (layout == DKSTHangulKeyboardLayoutSebeolsikFinal)
+    return @"kf, kfxhf, kkf, kfS, k/f, 0f, ;f, K, @, `, ~";
+  if (layout == DKSTHangulKeyboardLayoutSebeolsik390)
+    return @"kf, kfxhf, kkf, kfS, k/f, 0f, ;f, K, @, W, ?";
+  return @"gksrmfdlqfur, dkssudgktpdy, rkskekfk, dkslqslek";
 }
 
 - (void)addItemWithTitle:(NSString *)title
@@ -330,10 +355,14 @@ static BOOL DKSTKeyCodeForCharacter(unichar character, CGKeyCode *keyCode) {
 
   [content addSubview:[self labelWithString:@"자동 테스트 문구"
                                       frame:NSMakeRect(20, 642, 140, 18)]];
-  _sampleField =
-      [[NSTextField alloc] initWithFrame:NSMakeRect(160, 636, 740, 28)];
-  [_sampleField setStringValue:
-                    @"gksrmfdlqfur, dkssudgktpdy, rkskekfk, dkslqslek"];
+  _layoutPicker = [[NSPopUpButton alloc] initWithFrame:NSMakeRect(160, 636, 140, 28) pullsDown:NO];
+  [_layoutPicker addItemsWithTitles:@[@"두벌식", @"세벌식(최종)", @"세벌식(390)"]];
+  [_layoutPicker selectItemAtIndex:DKSTConfiguredLayout()];
+  [_layoutPicker setTarget:self];
+  [_layoutPicker setAction:@selector(changeTestLayout:)];
+  [content addSubview:_layoutPicker];
+  _sampleField = [[NSTextField alloc] initWithFrame:NSMakeRect(310, 636, 590, 28)];
+  [_sampleField setStringValue:DKSTDefaultSamples([_layoutPicker indexOfSelectedItem])];
   [content addSubview:_sampleField];
 
   [content addSubview:[self labelWithString:@"NSTextField"
@@ -465,6 +494,7 @@ static BOOL DKSTKeyCodeForCharacter(unichar character, CGKeyCode *keyCode) {
 - (void)dealloc {
   [_cpuTimer invalidate];
   [_sampleField release];
+  [_layoutPicker release];
   [_cpuField release];
   [_singleLineField release];
   [_searchField release];
@@ -563,6 +593,10 @@ static BOOL DKSTKeyCodeForCharacter(unichar character, CGKeyCode *keyCode) {
   return trusted;
 }
 
+- (void)changeTestLayout:(id)sender {
+  [_sampleField setStringValue:DKSTDefaultSamples([_layoutPicker indexOfSelectedItem])];
+}
+
 - (NSArray *)autoSamples {
   if (_autoSamples) return _autoSamples;
 
@@ -574,12 +608,8 @@ static BOOL DKSTKeyCodeForCharacter(unichar character, CGKeyCode *keyCode) {
     if ([sample length] > 0) [samples addObject:sample];
   }
   if ([samples count] == 0) {
-    [samples addObjectsFromArray:
-                 [NSArray arrayWithObjects:@"gksrmfdlqfur",
-                                           @"dkssudgktpdy",
-                                           @"rkskekfk",
-                                           @"dkslqslek",
-                                           nil]];
+    for (NSString *part in [DKSTDefaultSamples(_autoLayout) componentsSeparatedByString:@","])
+      [samples addObject:[part stringByTrimmingCharactersInSet:trimSet]];
   }
   _autoSamples = [samples copy];
   return _autoSamples;
@@ -587,15 +617,25 @@ static BOOL DKSTKeyCodeForCharacter(unichar character, CGKeyCode *keyCode) {
 
 - (NSString *)expectedHangulForSample:(NSString *)sample {
   DKSTHangul *engine = [[[DKSTHangul alloc] init] autorelease];
+  engine.keyboardLayout = _autoLayout;
+  NSNumber *moaJjiki = [(NSNumber *)CFPreferencesCopyAppValue(
+      (CFStringRef)kDKSTEnableMoaJjikiKey, (CFStringRef)kDKSTBundleID) autorelease];
+  engine.moaJjikiEnabled = moaJjiki ? moaJjiki.boolValue : YES;
   NSMutableString *result = [NSMutableString string];
   for (NSUInteger index = 0; index < [sample length]; index++) {
     CGKeyCode keyCode = 0;
     if (!DKSTKeyCodeForCharacter([sample characterAtIndex:index], &keyCode)) {
       continue;
     }
-    [engine processCode:keyCode modifiers:0];
+    unichar character = [sample characterAtIndex:index];
+    BOOL handled = [engine processCode:keyCode modifiers:DKSTTypingNeedsShift(character) ? NSEventModifierFlagShift : 0];
     NSString *commit = [engine commitString];
     if ([commit length] > 0) [result appendString:commit];
+    if (!handled) {
+      [result appendString:engine.composedString];
+      [engine reset];
+      [result appendFormat:@"%C", character];
+    }
   }
   NSString *commit = [engine commitString];
   NSString *composed = [engine composedString];
@@ -653,9 +693,13 @@ static BOOL DKSTKeyCodeForCharacter(unichar character, CGKeyCode *keyCode) {
   }
 }
 
-- (void)postKeyCode:(CGKeyCode)keyCode {
+- (void)postKeyCode:(CGKeyCode)keyCode shift:(BOOL)shift {
   CGEventRef keyDown = CGEventCreateKeyboardEvent(NULL, keyCode, true);
   CGEventRef keyUp = CGEventCreateKeyboardEvent(NULL, keyCode, false);
+  if (shift) {
+    CGEventSetFlags(keyDown, kCGEventFlagMaskShift);
+    CGEventSetFlags(keyUp, kCGEventFlagMaskShift);
+  }
   CGEventPost(kCGHIDEventTap, keyDown);
   CGEventPost(kCGHIDEventTap, keyUp);
   CFRelease(keyDown);
@@ -747,7 +791,7 @@ static BOOL DKSTKeyCodeForCharacter(unichar character, CGKeyCode *keyCode) {
       }
       elapsed = [NSProcessInfo processInfo].systemUptime - _switchReturnedAt;
     }
-    [self postKeyCode:keyCode];
+    [self postKeyCode:keyCode shift:DKSTTypingNeedsShift(character)];
     if (first) {
       if (_autoSwitchSources) {
         DKSTAppendLog(@"English → DKST requested %.0f ms, before first post %.2f ms",
@@ -771,7 +815,7 @@ static BOOL DKSTKeyCodeForCharacter(unichar character, CGKeyCode *keyCode) {
   }
 
   CGKeyCode delimiter = 0;
-  if (DKSTKeyCodeForCharacter(' ', &delimiter)) [self postKeyCode:delimiter];
+  if (DKSTKeyCodeForCharacter(' ', &delimiter)) [self postKeyCode:delimiter shift:NO];
   _autoSampleIndex++;
   _autoCharacterIndex = 0;
   _autoSwitchStage = 0;
@@ -828,8 +872,8 @@ static BOOL DKSTKeyCodeForCharacter(unichar character, CGKeyCode *keyCode) {
           expected:(NSString *)expected {
   NSString *actual = [self normalizedResultText:text ?: @""];
   NSString *normalizedExpected = [self normalizedResultText:expected ?: @""];
-  BOOL suspicious = DKSTTextContainsRomanOrIsolatedJamo(actual);
   BOOL mismatch = ![actual isEqualToString:normalizedExpected];
+  BOOL suspicious = mismatch && DKSTTextContainsRomanOrIsolatedJamo(actual);
   if (suspicious || mismatch) {
     _autoFailureCount++;
     DKSTAppendLog(@"WARN pass %ld %@ expected='%@' actual='%@'",
@@ -910,6 +954,8 @@ static const int DKSTDelaysMS[] = {0, 5, 10, 20, 50};
     return;
   }
   _autoRunning = NO;
+  [_layoutPicker setEnabled:YES];
+  [_sampleField setEnabled:YES];
   [_autoRunButton setEnabled:YES];
   [_stopButton setEnabled:NO];
   [_autoStatusField setStringValue:[NSString stringWithFormat:@"완료: %lu개 결과 불일치", (unsigned long)_autoFailureCount]];
@@ -919,6 +965,11 @@ static const int DKSTDelaysMS[] = {0, 5, 10, 20, 50};
 
 - (void)runAutoTyping:(id)sender {
   if (_autoRunning) return;
+  _autoLayout = [_layoutPicker indexOfSelectedItem];
+  if (_autoLayout != DKSTConfiguredLayout()) {
+    [_autoStatusField setStringValue:@"DKST 환경설정의 자판과 일치시켜 주세요."];
+    return;
+  }
   if (![self ensureAccessibilityPermission]) return;
   [NSObject cancelPreviousPerformRequestsWithTarget:self selector:@selector(typeNextAutoCharacter) object:nil];
   _autoRunGeneration++;
@@ -943,6 +994,8 @@ static const int DKSTDelaysMS[] = {0, 5, 10, 20, 50};
     _autoSwitchDelay = DKSTDelaysMS[0] / 1000.0;
   }
   [_autoRunButton setEnabled:NO];
+  [_layoutPicker setEnabled:NO];
+  [_sampleField setEnabled:NO];
   [_stopButton setEnabled:YES];
   DKSTAppendLog(@"Auto typing pass 1/%ld started", (long)_autoRepeatCount);
   [self focusAutoTarget];
@@ -956,6 +1009,8 @@ static const int DKSTDelaysMS[] = {0, 5, 10, 20, 50};
   [NSObject cancelPreviousPerformRequestsWithTarget:self selector:@selector(typeNextAutoCharacter) object:nil];
   _autoRunGeneration++;
   _autoRunning = NO;
+  [_layoutPicker setEnabled:YES];
+  [_sampleField setEnabled:YES];
   [_autoRunButton setEnabled:YES];
   [_stopButton setEnabled:NO];
   [_autoStatusField setStringValue:@"자동 타이핑 중단"];
