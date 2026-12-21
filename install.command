@@ -15,6 +15,9 @@ else
     SOURCE_APP="${SCRIPT_DIR}/build/DKST.app"
 fi
 DEST_DIR="/Library/Input Methods"
+if [ -z "${DKST_VERSION_DISPLAY:-}" ]; then
+    DKST_VERSION_DISPLAY="$(/usr/bin/plutil -extract DKSTVersionDisplay raw -o - "$SOURCE_APP/Contents/Info.plist" 2>/dev/null || echo unknown)"
+fi
 DEST_APP="${DEST_DIR}/DKST.app"
 PROCESS_NAME="DKST"
 SHOW_MESSAGE=false

@@ -211,7 +211,7 @@ static NSDictionary *DKSTIMEInfoPlist() {
   generalHeader.font = [NSFont boldSystemFontOfSize:13];
   [stackView addView:generalHeader inGravity:NSStackViewGravityTop];
 
-  NSStackView *layoutRow = [[NSStackView alloc] init];
+  NSStackView *layoutRow = [[[NSStackView alloc] init] autorelease];
   layoutRow.orientation = NSUserInterfaceLayoutOrientationHorizontal;
   layoutRow.alignment = NSLayoutAttributeCenterY;
   layoutRow.spacing = 8;
@@ -219,8 +219,8 @@ static NSDictionary *DKSTIMEInfoPlist() {
   NSTextField *layoutLabel = [NSTextField labelWithString:@"한글 자판:"];
   [layoutLabel.widthAnchor constraintEqualToConstant:70].active = YES;
   hangulKeyboardLayoutPopUpButton =
-      [[NSPopUpButton alloc] initWithFrame:NSMakeRect(0, 0, 180, 26)
-                                 pullsDown:NO];
+      [[[NSPopUpButton alloc] initWithFrame:NSMakeRect(0, 0, 180, 26)
+                                 pullsDown:NO] autorelease];
   [hangulKeyboardLayoutPopUpButton addItemWithTitle:@"두벌식"];
   [[hangulKeyboardLayoutPopUpButton lastItem]
       setRepresentedObject:kDKSTHangulKeyboardLayoutDubeolsik];
@@ -299,7 +299,7 @@ static NSDictionary *DKSTIMEInfoPlist() {
   [stackView addView:spacer inGravity:NSStackViewGravityTop];
   [stackView setCustomSpacing:0 afterView:spacer];
 
-  self.preferredContentSize = NSMakeSize(550, 245);
+  self.preferredContentSize = NSMakeSize(550, 285);
 }
 
 - (void)viewWillAppear {
@@ -1643,13 +1643,8 @@ static NSDictionary *DKSTIMEInfoPlist() {
   prefsVerLabel.alignment = NSTextAlignmentCenter;
   [stackView addView:prefsVerLabel inGravity:NSStackViewGravityTop];
 
-  NSButton *check = [NSButton buttonWithTitle:@"업데이트 확인…" target:self
+  NSButton *check = [NSButton buttonWithTitle:@"GitHub에서 업데이트 확인…" target:self
                                        action:@selector(checkForUpdates:)];
-  if (@available(macOS 12.0, *)) {
-    check.toolTip = @"환경설정을 실행하면 하루 한 번 자동으로 확인합니다.";
-  } else {
-    check.title = @"GitHub에서 업데이트 확인…";
-  }
   [stackView addView:check inGravity:NSStackViewGravityTop];
 
   // Links
